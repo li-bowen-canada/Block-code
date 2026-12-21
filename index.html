@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Block Maze</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:15px/1.4 "Atkinson Hyperlegible",system-ui,sans-serif;background:#fff;color:#000;height:100vh;display:flex;flex-direction:column}
+button,select{font:inherit;cursor:pointer}
+button{background:#fff;color:#000;border:2px solid #000;border-radius:6px;padding:6px 14px}
+button.main,button.on{background:#000;color:#fff}
+button:focus-visible,select:focus-visible,.blk:focus-visible{outline:3px dashed #000;outline-offset:2px}
+header{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-bottom:2px solid #000}
+h1{font-size:20px;margin-right:auto}
+#levels{display:flex;gap:6px;flex-wrap:wrap}
+#levels button{width:38px;padding:4px 0}
+main{flex:1;display:grid;grid-template-columns:220px minmax(280px,1fr) minmax(320px,1.1fr);min-height:0}
+section{padding:14px;overflow:auto;border-right:2px solid #000}
+section:last-child{border:0}
+h2{font-size:15px;margin:0 0 8px}
+h2:not(:first-child){margin-top:16px}
+.blk{--c:#fff;--d:#000;position:relative;background:var(--c);color:#000;border:1px solid var(--d);border-radius:4px;padding:8px 10px;cursor:grab;user-select:none}
+.blk::after,.c>.head::after{content:"";position:absolute;z-index:1;left:14px;top:100%;width:28px;height:7px;background:var(--c);border-bottom:2px solid var(--d);clip-path:polygon(0 0,100% 0,78% 100%,22% 100%)}
+.blk.control{--c:#000;--d:#000;color:#fff}
+.blk.hat{--c:#000;--d:#000;color:#fff;border-radius:4px;margin-top:20px;width:150px;cursor:default}
+.hat::before{content:"";position:absolute;left:-1px;bottom:calc(100% - 1px);width:100px;height:18px;background:var(--c);border:1px solid var(--d);border-bottom:0;border-radius:50%/100% 100% 0 0}
+.flag{color:#fff;font-size:19px;line-height:1}
+.blk.c{padding:0 0 24px}
+.c>.head{position:relative;padding:8px 10px;min-height:40px}
+.c>.head::after{left:28px}
+.c>.else{padding:6px 10px}
+.c::before{content:"↻";position:absolute;right:10px;bottom:1px;font-size:18px}
+.blk.active{filter:brightness(1.18);box-shadow:0 0 0 4px #000;z-index:2}
+.head{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.x{margin-left:auto;border:0;background:none;color:inherit;padding:0 4px}
+.blk select,.blk input{font:inherit;font-weight:400;background:#fff;color:#000;border:1px solid var(--d);border-radius:12px;padding:0 4px}
+.blk input{width:52px}
+.list{margin:0 -1px 0 14px;min-height:30px;background:#fff;color:#000;border:1px solid var(--d,#999);border-right:0;border-radius:4px 0 0 4px;transition:padding .2s}
+.list.sel{background:#eee;box-shadow:inset 0 0 0 2px #000}
+.list.over{padding-bottom:32px;background:#eee}
+#script .list.root{margin:0;border:0;background:none;box-shadow:none;min-height:240px}
+#palette>.blk{margin-bottom:12px}
+#palette .list{min-height:16px}
+#arrow{transition:transform var(--t,.25s) ease-in-out}
+#maze{display:block;width:100%;max-width:520px;max-height:55vh;margin:10px auto;border:2px solid #000}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#msg{margin-top:12px;padding:10px;border:2px solid #000;border-radius:6px;min-height:46px}
+@media(max-width:850px){body{height:auto}main{grid-template-columns:1fr}section{border-right:0;border-bottom:2px solid #000}}
+header{border-bottom:1px solid #ddd;padding:14px 20px}
+section{border-right:1px solid #ddd;padding:20px}
+button{border-width:1px}
+h2{font-weight:600}
+#maze{border-width:1px}
+#msg{border:0;border-top:1px solid #ddd;border-radius:0;padding:12px 0}
+.x{opacity:0}
+.blk:hover>.x,.blk:hover>.head>.x,.x:focus-visible{opacity:1}
+@media(hover:none){.x{opacity:1}}
+@media(max-width:850px){section{border-right:0;border-bottom:1px solid #ddd}}
+.blk::after,.c>.head::after{height:8px;border:0;clip-path:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='8'%3E%3Cpath d='M.5 0L6.5 7.5H21.5L27.5 0' fill='white' stroke='black'/%3E%3C/svg%3E") no-repeat}
+.blk.control::after,.blk.control>.head::after,.blk.hat::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='8'%3E%3Cpath d='M.5 0L6.5 7.5H21.5L27.5 0' fill='black' stroke='black'/%3E%3C/svg%3E")}
+.blk.c:not(.control)>.head::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='8'%3E%3Cpath d='M.5 0L6.5 7.5H21.5L27.5 0' fill='white' stroke='black'/%3E%3C/svg%3E")}
+.blk.hat{z-index:1;width:170px;margin:4px 0 -8px;border:0;border-radius:0;padding:10px 14px 18px;background:#000;clip-path:polygon(0 12px,18px 0,calc(100% - 22px) 0,100% 12px,100% calc(100% - 8px),42px calc(100% - 8px),36px 100%,20px 100%,14px calc(100% - 8px),0 calc(100% - 8px))}
+.blk.hat::before,.blk.hat::after{display:none}
+#msg{display:flex;gap:16px;align-items:center;font-size:18px}
+.star{width:64px;height:64px;flex:none;position:relative;z-index:3}
+.blk.active{filter:none;outline:0;box-shadow:0 0 0 4px #fff,0 0 0 7px #000;z-index:3}
+.mark{height:36px;margin:2px 0;border:2px dashed #000;border-radius:4px;background:#ddd;pointer-events:none}
+.list.over{padding-bottom:0}
+#work{display:flex;flex-direction:column}
+#script{flex:1;display:flex;flex-direction:column;align-items:stretch}
+#script>.hat{align-self:flex-start;flex:none}
+#script>.list.root{flex:1}
+</style>
+</head>
+<body>
+<header>
+  <h1>Block Maze</h1>
+  <nav id="levels" aria-label="Levels"></nav>
+</header>
+<main>
+  <section id="palette" aria-label="Blocks"></section>
+  <section id="work">
+    <div class="bar"><h2 style="margin:0 auto 0 0">Your code</h2><span id="used" aria-live="polite"></span><button id="clear">Clear</button></div>
+    <div id="script"></div>
+  </section>
+  <section>
+    <h2 id="title"></h2>
+    <p id="hint"></p>
+    <svg id="maze" role="img" aria-label="Maze"></svg>
+    <div class="bar">
+      <button class="main" id="run">⚑ Run</button>
+      <button id="reset">Reset</button>
+      <label>Speed <input type="range" id="speed" min="1" max="10" value="5"></label>
+    </div>
+    <div id="msg" role="status"></div>
+  </section>
+</main>
+<script>
+// ---------- Levels ----------  # wall, . path, S start, G goal
+// dir: 0 up, 1 right, 2 down, 3 left
+const LEVELS = [
+ {name:"First steps", hint:"Move the arrow to the star.", dir:1, map:["#####","S...G","#####"]},
+ {name:"Turning", hint:"Use turn blocks to go around corners.", dir:1, map:["S..#","##.#","##.G"]},
+ {name:"Which way?", hint:"Turns go both ways. Put an if / else inside another if.", dir:1, map:["S...###","###.###","###....","######.","###....","###.###","###...G"]},
+ {name:"Real maze", hint:"Dead ends ahead. Idea: always keep your right hand on the wall.", dir:1, map:generate(9,7)},
+ {name:"Winding paths", hint:"Longer routes and more dead ends.", dir:1, map:generate(11,19)},
+ {name:"Lost and found", hint:"Does your last program still work here?", dir:1, map:generate(11,86)},
+ {name:"Deep maze", hint:"Keep your right hand on the wall and be patient.", dir:1, map:generate(13,123)},
+ {name:"Master maze", hint:"A much bigger maze. Can one program solve any maze?", dir:1, map:generate(15,42)}
+];
+// Builds the same maze every time, with exactly one route between any two spots
+function generate(n, seed){
+  const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const g = Array.from({length:n}, () => Array(n).fill("#"));
+  (function carve(x,y){
+    g[y][x] = ".";
+    [[0,-2],[2,0],[0,2],[-2,0]].map(d => [rand(),d]).sort((a,b) => a[0]-b[0]).forEach(([,[dx,dy]]) => {
+      if (g[y+dy]?.[x+dx] === "#") { g[y+dy/2][x+dx/2] = "."; carve(x+dx,y+dy); }
+    });
+  })(0,0);
+  g[0][0] = "S"; g[n-1][n-1] = "G";
+  return g.map(r => r.join(""));
+}
+
+// ---------- Blocks ----------
+const BLOCKS = {
+  forward:{label:"move forward", cat:"Motion"},
+  back:{label:"move backward", cat:"Motion"},
+  stepRight:{label:"step right", cat:"Motion"},
+  stepLeft:{label:"step left", cat:"Motion"},
+  turnLeft:{label:"turn left ↺", cat:"Motion"},
+  turnRight:{label:"turn right ↻", cat:"Motion"},
+  repeat:{label:"repeat", cat:"Control", body:1},
+  forever:{label:"forever", cat:"Control", body:1},
+  until:{label:"repeat until at goal", cat:"Control", body:1},
+  if:{label:"if", cat:"Control", body:1, cond:1},
+  ifElse:{label:"if / else", cat:"Control", body:2, cond:1},
+  stop:{label:"stop", cat:"Control"}
+};
+const CONDS = {wall0:"touching wall ahead", wall1:"wall on the right", wall3:"wall on the left", wall2:"wall behind", path0:"path ahead", path1:"path on the right", path3:"path on the left"};
+
+const $ = id => document.getElementById(id);
+let level = 0, programs = {}, done = [], selected = null, dragged = null, nextId = 1, timer = null, pos;
+try {
+  const s = JSON.parse(localStorage.getItem("blockmaze2"));
+  if (s) ({programs, done, nextId} = s);
+} catch(e) {}
+const save = () => { try { localStorage.setItem("blockmaze2", JSON.stringify({programs,done,nextId})); } catch(e) {} };
+const program = () => programs[level] ||= [];
+const make = type => ({id:nextId++, type, times:4, cond:"wall0", a:[], b:[]});
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+
+function changed(){
+  const old = new Set([...document.querySelectorAll("#script [data-id]")].map(e => e.dataset.id));
+  reset(); save(); render();
+  document.querySelectorAll("#script [data-id]").forEach(e => {
+    if (!old.has(e.dataset.id)) e.animate([{height:0, opacity:0, overflow:"hidden"}, {height:e.offsetHeight+"px", opacity:1, overflow:"hidden"}], {duration:250, easing:"ease-out"});
+  });
+}
+function remove(node, list = program()){
+  const i = list.indexOf(node);
+  if (i >= 0) { list.splice(i,1); return true; }
+  return list.some(n => remove(node,n.a) || remove(node,n.b));
+}
+const contains = (node, list) => node.a === list || node.b === list || [...node.a, ...node.b].some(n => contains(n,list));
+
+function buildPalette(){
+  const p = $("palette");
+  let cat = "";
+  for (const [type,b] of Object.entries(BLOCKS)) {
+    if (b.cat !== cat) p.append(el("h2","",cat = b.cat));
+    const e = el("div", "blk " + (cat === "Control" ? "control" : "") + (b.body ? " c" : ""), b.body ? "" : b.label);
+    if (b.body) { e.append(el("div","head",b.label), el("div","list")); if (b.body === 2) e.append(el("div","else","else"), el("div","list")); }
+    e.draggable = true; e.tabIndex = 0;
+    e.ondragstart = ev => { dragged = {type}; ev.dataTransfer.setData("text", type); };
+    e.onclick = () => { (selected || program()).push(make(type)); changed(); };
+    e.onkeydown = ev => { if (ev.key === "Enter") e.click(); };
+    p.append(e);
+  }
+  p.append(el("p","","Drag or click to add. Click a dashed box to add inside it. Drag a block out of your code to delete it."));
+}
+
+const mark = el("div","mark");
+// The first block whose middle is below the pointer
+const spot = (box,e) => [...box.children].find(c => { if (!c.dataset.id) return false; const r = c.getBoundingClientRect(); return e.clientY < r.top + r.height/2; });
+// Dropping a block anywhere outside the code column removes it, along with anything inside it
+document.addEventListener("dragover", e => { if (!e.target.closest?.("#work")) { e.preventDefault(); mark.remove(); } });
+document.addEventListener("drop", e => {
+  e.preventDefault(); mark.remove();
+  if (dragged?.node && !e.target.closest?.("#work")) { remove(dragged.node); selected = null; changed(); }
+  dragged = null;
+});
+document.addEventListener("dragend", () => { mark.remove(); dragged = null; });
+
+function renderList(list){
+  const box = el("div", "list" + (list === selected ? " sel" : ""));
+  list.forEach(n => box.append(renderBlock(n)));
+  box.onclick = e => { e.stopPropagation(); if (e.target === box) { selected = list; render(); } };
+  box.items = list;
+  box.ondragover = e => {
+    e.preventDefault(); e.stopPropagation();
+    if (!dragged || (dragged.node && contains(dragged.node,box.items))) return mark.remove();
+    box.insertBefore(mark, spot(box,e) || null); // preview of where it will land
+  };
+  box.ondrop = e => {
+    e.preventDefault(); e.stopPropagation();
+    if (!dragged) return;
+    const node = dragged.node || make(dragged.type);
+    if (dragged.node && contains(node,list)) return mark.remove();
+    const before = spot(box,e);
+    mark.remove();
+    const target = before && list.find(n => n.id == before.dataset.id);
+    if (target === node) return;
+    remove(node);
+    list.splice(target ? list.indexOf(target) : list.length, 0, node);
+    dragged = null; changed();
+  };
+  return box;
+}
+
+function renderBlock(n){
+  const b = BLOCKS[n.type];
+  const e = el("div", "blk " + (b.cat === "Control" ? "control" : "") + (b.body ? " c" : ""));
+  e.dataset.id = n.id; e.draggable = true;
+  e.ondragstart = ev => { ev.stopPropagation(); dragged = {node:n}; ev.dataTransfer.setData("text", n.type); };
+  e.onclick = ev => ev.stopPropagation();
+  const head = el("div","head");
+  head.append(el("span","",b.label));
+  if (n.type === "repeat") {
+    const i = el("input"); i.type = "number"; i.min = 1; i.max = 99; i.value = n.times;
+    i.onchange = () => { n.times = Math.min(99, Math.max(1, +i.value || 1)); changed(); };
+    head.append(i, "times");
+  }
+  if (b.cond) {
+    const s = el("select");
+    for (const [v,t] of Object.entries(CONDS)) s.add(new Option(t,v));
+    s.value = n.cond;
+    s.onchange = () => { n.cond = s.value; changed(); };
+    head.append(s);
+  }
+  const x = el("button","x","✕"); x.title = "Delete block";
+  x.onclick = ev => { ev.stopPropagation(); remove(n); selected = null; changed(); };
+  head.append(x); e.append(head);
+  if (b.body) e.append(renderList(n.a));
+  if (b.body === 2) e.append(el("div","else","else"), renderList(n.b));
+  return e;
+}
+
+function render(){
+  $("used").textContent = "Blocks used: " + count(program());
+  const hat = el("div","blk hat");
+  hat.innerHTML = 'when <span class="flag">⚑</span> clicked';
+  const root = renderList(program()); root.classList.add("root");
+  $("script").replaceChildren(hat, root);
+  $("levels").replaceChildren(...LEVELS.map((l,i) => {
+    const b = el("button", i === level ? "on" : "", done.includes(i) ? "✓" : i+1);
+    b.title = l.name;
+    b.onclick = () => load(i);
+    return b;
+  }));
+}
+
+// ---------- Maze ----------
+const map = () => LEVELS[level].map;
+const open = (x,y) => map()[y]?.[x] !== undefined && map()[y][x] !== "#";
+const ahead = turn => { const d = (pos.dir + turn) % 4; return [pos.x + [0,1,0,-1][d], pos.y + [-1,0,1,0][d]]; };
+const atGoal = () => map()[pos.y][pos.x] === "G";
+
+function draw(){
+  const m = map();
+  $("maze").setAttribute("viewBox", `0 0 ${m[0].length*10} ${m.length*10}`);
+  let s = "";
+  m.forEach((row,y) => [...row].forEach((c,x) => {
+    if (c === "#") s += `<rect x="${x*10}" y="${y*10}" width="10.1" height="10.1"/>`;
+    if (c === "G") s += `<path id="goal" transform="translate(${x*10+5} ${y*10+5})" d="M0 -4L.94 -1.29L3.8 -1.24L1.52 .49L2.35 3.24L0 1.6L-2.35 3.24L-1.52 .49L-3.8 -1.24L-.94 -1.29Z"/>`;
+  }));
+  $("maze").innerHTML = s + `<path id="arrow" d="M0 -4L3.5 3.5L0 1.8L-3.5 3.5Z"/>`;
+  moveArrow();
+}
+const moveArrow = () => ($("arrow").style.transform = `translate(${pos.x*10+5}px, ${pos.y*10+5}px) rotate(${pos.angle}deg)`);
+
+// ---------- Running ----------
+function* execute(list){
+  for (const n of list) {
+    yield n;
+    const test = () => open(...ahead(+n.cond.slice(-1))) === n.cond.startsWith("path");
+    switch (n.type) {
+      case "repeat": for (let i = 0; i < n.times; i++) { yield n; yield* execute(n.a); } break;
+      case "forever": while (true) { yield n; yield* execute(n.a); }
+      case "until": while (!atGoal()) { yield n; yield* execute(n.a); } break;
+      case "if": if (test()) yield* execute(n.a); break;
+      case "ifElse": yield* execute(test() ? n.a : n.b); break;
+      case "stop": return "stop";
+      case "turnLeft": pos.dir = (pos.dir+3)%4; pos.angle -= 90; break;
+      case "turnRight": pos.dir = (pos.dir+1)%4; pos.angle += 90; break;
+      default: {
+        const [x,y] = ahead({forward:0, stepRight:1, back:2, stepLeft:3}[n.type]);
+        if (!open(x,y)) throw new Error("Bumped into a wall. Check the highlighted block, then try again.");
+        pos.x = x; pos.y = y;
+      }
+    }
+  }
+}
+
+const count = list => list.reduce((t,n) => t + 1 + count(n.a) + count(n.b), 0);
+const say = t => $("msg").textContent = t;
+function halt(text){ clearTimeout(timer); timer = null; $("run").textContent = "⚑ Run"; say(text); }
+
+function run(){
+  if (timer) return halt("Stopped.");
+  reset();
+  if (!program().length) return say("Add some blocks first.");
+  const steps = execute(program());
+  let ticks = 0;
+  $("run").textContent = "■ Stop";
+  (function tick(){
+    try {
+      const {value, done:finished} = steps.next();
+      moveArrow();
+      document.querySelectorAll(".active").forEach(e => e.classList.remove("active"));
+      if (atGoal()) {
+        if (!done.includes(level)) done.push(level);
+        save(); render();
+        halt("");
+        return celebrate();
+      }
+      if (finished) return halt("The code ended before reaching the star. Add more blocks.");
+      if (++ticks > 3000) return halt("That ran for a long time. Your code may be stuck in a loop.");
+      document.querySelector(`#script [data-id="${value.id}"]`)?.classList.add("active");
+      const delay = 660 - $("speed").value * 55;
+      $("maze").style.setProperty("--t", delay * .9 + "ms");
+      timer = setTimeout(tick, delay);
+    } catch(e) { halt(e.message); }
+  })();
+}
+
+function celebrate(){
+  const star = () => `<svg class="star" viewBox="-4.2 -4.2 8.4 8.4" aria-hidden="true"><path d="${$("goal").getAttribute("d")}"/></svg>`;
+  const blocks = count(program());
+  $("msg").innerHTML = `${star()}<div><strong>Solved!</strong><br>Used ${blocks} block${blocks === 1 ? "" : "s"}</div>`;
+  const s = $("msg").querySelector(".star"), from = $("goal").getBoundingClientRect(), to = s.getBoundingClientRect();
+  const dx = from.x + from.width/2 - to.x - to.width/2, dy = from.y + from.height/2 - to.y - to.height/2;
+  $("goal").style.visibility = "hidden";
+  s.animate([{transform:`translate(${dx}px,${dy}px) scale(${from.width/to.width})`}, {transform:"none"}], {duration:900, delay:300, easing:"cubic-bezier(.5,0,.2,1)", fill:"backwards"});
+  $("msg").lastElementChild.animate([{opacity:0}, {opacity:1}], {duration:300, delay:1100, fill:"backwards"});
+}
+
+function reset(){
+  halt("Build your code, then press Run.");
+  const y = map().findIndex(r => r.includes("S")), dir = LEVELS[level].dir;
+  pos = {x:map()[y].indexOf("S"), y, dir, angle:dir*90};
+  document.querySelectorAll(".active").forEach(e => e.classList.remove("active"));
+  draw();
+}
+function load(i){
+  level = i; selected = null;
+  $("title").textContent = `Level ${i+1}: ${LEVELS[i].name}`;
+  $("hint").textContent = "Can you solve this in the least amount of blocks possible?";
+  reset(); render();
+}
+
+$("run").onclick = run;
+$("reset").onclick = reset;
+$("clear").onclick = () => { programs[level] = []; selected = null; changed(); };
+buildPalette();
+load(0);
+</script>
+</body>
+</html>
