@@ -71,6 +71,9 @@ h2{font-weight:600}
 #script{flex:1;display:flex;flex-direction:column;align-items:stretch}
 #script>.hat{align-self:flex-start;flex:none}
 #script>.list.root{flex:1}
+.blk{-webkit-user-select:none;-webkit-touch-callout:none}
+button,select,input{touch-action:manipulation}
+@media(pointer:coarse){.blk:not(.c){padding-top:11px;padding-bottom:11px}.blk.hat{padding-bottom:18px}button,select,.blk input{min-height:36px}.x{min-width:36px}}
 </style>
 </head>
 <body>
@@ -178,7 +181,7 @@ function buildPalette(){
     e.onkeydown = ev => { if (ev.key === "Enter") e.click(); };
     p.append(e);
   }
-  p.append(el("p","","Drag or click to add. Click a dashed box to add inside it. Drag a block out of your code to delete it."));
+  p.append(el("p","","Tap, click or drag to add. On touch screens, hold a block before dragging it. Click a dashed box to add inside it. Drag a block out of your code to delete it."));
 }
 
 const mark = el("div","mark");
@@ -365,6 +368,59 @@ $("reset").onclick = reset;
 $("clear").onclick = () => { programs[level] = []; selected = null; changed(); };
 buildPalette();
 load(0);
+
+// ---------- Touch screens: hold a block, then drag ----------
+let touch = null;
+const fire = (target, type, p) => target?.dispatchEvent(Object.assign(new Event(type, {bubbles:true, cancelable:true}), {clientX:p?.clientX, clientY:p?.clientY, dataTransfer:{setData(){}}}));
+const under = p => document.elementFromPoint(p.clientX, p.clientY);
+function endTouch(){ clearTimeout(touch?.hold); touch?.ghost?.remove(); touch = null; }
+
+document.addEventListener("touchstart", e => {
+  if (touch?.ghost) fire(document, "dragend");
+  endTouch();
+  const block = e.target.closest('[draggable="true"]');
+  if (e.touches.length > 1 || !block || e.target.closest("button,select,input")) return;
+  const p = e.touches[0];
+  touch = {x:p.clientX, y:p.clientY};
+  touch.hold = setTimeout(() => {
+    const r = block.getBoundingClientRect(), g = block.cloneNode(true);
+    g.removeAttribute("data-id");
+    g.style.cssText = `position:fixed;left:0;top:0;width:${r.width}px;margin:0;pointer-events:none;opacity:.8;z-index:20`;
+    document.body.append(g);
+    Object.assign(touch, {ghost:g, dx:touch.x - r.left, dy:touch.y - r.top});
+    g.style.transform = `translate(${r.left}px,${r.top}px)`;
+    fire(block, "dragstart", p);
+  }, 220);
+}, {passive:true});
+
+document.addEventListener("touchmove", e => {
+  if (!touch) return;
+  const p = e.touches[0];
+  if (!touch.ghost) { // moved before the hold finished, so this is a scroll
+    if (Math.hypot(p.clientX - touch.x, p.clientY - touch.y) > 8) endTouch();
+    return;
+  }
+  e.preventDefault();
+  touch.ghost.style.transform = `translate(${p.clientX - touch.dx}px,${p.clientY - touch.dy}px)`;
+  // scroll when the finger is near the top or bottom edge
+  const step = p.clientY < 60 ? -12 : p.clientY > innerHeight - 60 ? 12 : 0;
+  if (step) (under(p)?.closest("main>section")?.scrollBy(0, step), scrollBy(0, step));
+  fire(under(p), "dragover", p);
+}, {passive:false});
+
+document.addEventListener("touchend", e => {
+  if (touch?.ghost) {
+    e.preventDefault(); // stops the lift from also counting as a tap
+    const p = e.changedTouches[0];
+    fire(under(p), "drop", p);
+    fire(document, "dragend");
+  }
+  endTouch();
+}, {passive:false});
+document.addEventListener("touchcancel", () => { fire(document, "dragend"); endTouch(); });
+// Turn off the browser's own long-press menu and dragging during a touch
+document.addEventListener("contextmenu", e => { if (e.target.closest('[draggable="true"]')) e.preventDefault(); });
+document.addEventListener("dragstart", e => { if (touch && e.isTrusted) { e.preventDefault(); e.stopPropagation(); } }, true);
 </script>
 </body>
 </html>
