@@ -240,7 +240,19 @@ function renderBlock(n){
     for (const [v,t] of Object.entries(CONDS)) s.add(new Option(t,v));
     s.value = n.cond;
     s.onchange = () => { n.cond = s.value; changed(); };
-    head.append(s);
+    const g = el("select"); g.title = "Logic gate";
+    for (const v of ["","not","and","or","nand","nor","xor"]) g.add(new Option(v ? v.toUpperCase() : "+ gate", v));
+    g.value = n.gate || "";
+    g.onchange = () => { n.gate = g.value; changed(); };
+    if (n.gate === "not") head.append(g, s);
+    else head.append(s, g);
+    if (n.gate && n.gate !== "not") {
+      const t = el("select");
+      for (const [v,label] of Object.entries(CONDS)) t.add(new Option(label,v));
+      t.value = n.cond2 || "wall1";
+      t.onchange = () => { n.cond2 = t.value; changed(); };
+      head.append(t);
+    }
   }
   const x = el("button","x","✕"); x.title = "Delete block";
   x.onclick = ev => { ev.stopPropagation(); remove(n); selected = null; changed(); };
@@ -287,7 +299,11 @@ const moveArrow = () => ($("arrow").style.transform = `translate(${pos.x*10+5}px
 function* execute(list){
   for (const n of list) {
     yield n;
-    const test = () => open(...ahead(+n.cond.slice(-1))) === n.cond.startsWith("path");
+    const read = c => open(...ahead(+c.slice(-1))) === c.startsWith("path");
+    const test = () => {
+      const a = read(n.cond), b = read(n.cond2 || "wall1");
+      return {not:!a, and:a && b, or:a || b, nand:!(a && b), nor:!(a || b), xor:a !== b}[n.gate] ?? a;
+    };
     switch (n.type) {
       case "repeat": for (let i = 0; i < n.times; i++) { yield n; yield* execute(n.a); } break;
       case "forever": while (true) { yield n; yield* execute(n.a); }
